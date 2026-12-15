@@ -4,7 +4,7 @@ import { ClerkProvider } from "@clerk/react";
 
 const appearance = {
   variables: {
-    colorPrimary: "#23A26A",
+    colorPrimary: "#134E3A",
     colorPrimaryForeground: "#FFFFFF",
     colorBackground: "#FFFFFF",
     colorForeground: "#17191C",
@@ -30,7 +30,7 @@ export default function ClerkAuthProvider({ children }) {
       try {
         const cfg = await (await fetch(`${BACKEND_URL}/api/clerk/config`)).json();
         if (cfg.enabled) return cancelled || setConfig(cfg);
-      } catch {}
+      } catch { }
       if (cancelled) return;
       if (attempt >= 20) return setUnavailable(true);
       setTimeout(() => load(attempt + 1), 1500);
@@ -40,7 +40,15 @@ export default function ClerkAuthProvider({ children }) {
   }, []);
 
   if (unavailable) return <p style={{ padding: 24 }}>Sign-in is unavailable right now. Refresh the page to try again.</p>;
-  if (!config) return null;
+  if (!config) {
+    return (
+      <div style={{ padding: 20 }}>
+        Loading Clerk configuration...
+        <br />
+        BACKEND_URL: {String(BACKEND_URL)}
+      </div>
+    );
+  }
   return (
     <ClerkProvider
       publishableKey={config.publishable_key}

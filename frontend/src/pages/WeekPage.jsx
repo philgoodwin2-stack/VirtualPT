@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import { Plus, RotateCcw, Dumbbell, RefreshCw, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { DAYS, todayIndex, useApi, errorMessage } from "@/lib/api";
+import { useExercises } from "@/lib/useExercises";
 import { DayStrip } from "@/components/DayStrip";
 import { ExerciseCard } from "@/components/ExerciseCard";
 import { ExerciseSheet } from "@/components/ExerciseSheet";
@@ -27,8 +28,7 @@ function EmptyDay({ day, onAdd }) {
 
 export default function WeekPage() {
   const api = useApi();
-  const [items, setItems] = useState(null);
-  const [loadError, setLoadError] = useState(false);
+  const { items, setItems, loadError, load } = useExercises();
   const [params] = useSearchParams();
   const [day, setDay] = useState(() => {
     const d = Number(params.get("day"));
@@ -39,12 +39,24 @@ export default function WeekPage() {
   const [deleting, setDeleting] = useState(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const touch = useRef(null);
 
-  const load = () => {
-    setLoadError(false);
-    api("get", "/exercises").then(setItems).catch(() => setLoadError(true));
+  useEffect(() => { load(); }, [load]);
+
+  // Swipe left/right on the list to move between days.
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    touch.current = { x: t.clientX, y: t.clientY };
   };
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const onTouchEnd = (e) => {
+    if (!touch.current) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touch.current.x;
+    const dy = t.clientY - touch.current.y;
+    touch.current = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    setDay((d) => (dx < 0 ? Math.min(6, d + 1) : Math.max(0, d - 1)));
+  };
 
   const counts = useMemo(() => DAYS.map((_, i) => {
     const list = (items || []).filter((e) => e.day === i);
@@ -126,7 +138,7 @@ export default function WeekPage() {
         <DayStrip selected={day} onSelect={setDay} counts={counts} />
       </header>
 
-      <main className="px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))]">
+      <main className="px-4 pt-5 pb-[calc(10rem+env(safe-area-inset-bottom))] min-h-[60dvh]" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} data-testid="week-main">
         <IosInstallHint />
         <div className="flex items-end justify-between mb-2">
           <div>
@@ -168,12 +180,11 @@ export default function WeekPage() {
         {dayItems.length > 0 && <GymSilhouettes className="mt-12 w-full text-[var(--sil-soft)]" testId="footer-silhouettes" />}
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-[var(--bg)] via-[var(--bg)] to-transparent">
-        <button onClick={() => setSheet({ open: true, editing: null })} data-testid="add-exercise-btn"
-          className="mx-auto max-w-xl w-full h-13 min-h-[52px] rounded-2xl bg-[var(--teal)] text-white font-semibold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(30,148,96,0.55)] active:scale-[0.98] transition-transform">
-          <Plus size={20} /> Add exercise
-        </button>
-      </div>
+      <button onClick={() => setSheet({ open: true, editing: null })} data-testid="add-exercise-btn" aria-label="Add exercise"
+        style={{ bottom: "calc(64px + env(safe-area-inset-bottom) + 16px)" }}
+        className="fixed right-4 sm:right-[calc(50%-15rem)] z-40 h-14 pl-4 pr-5 rounded-full bg-[var(--teal)] text-white font-semibold flex items-center gap-2 shadow-[0_12px_28px_-8px_rgba(19,78,58,0.6)] active:scale-[0.96] transition-transform">
+        <Plus size={22} /> Add
+      </button>
 
       <ExerciseSheet open={sheet.open} editing={sheet.editing} defaultDay={day} onOpenChange={(o) => setSheet((s) => ({ ...s, open: o }))} onSaved={onSaved} />
       <PhotoViewer ex={viewing} onClose={() => setViewing(null)} />

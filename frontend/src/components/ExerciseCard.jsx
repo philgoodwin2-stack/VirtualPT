@@ -16,7 +16,7 @@ export function SetDots({ ex, onSet, idPrefix = "exercise" }) {
         );
       })}
     </div>
-  );
+  ); m
 }
 
 export function ExerciseCard({ ex, index, onToggle, onSet, onEdit, onDelete, onPhoto }) {

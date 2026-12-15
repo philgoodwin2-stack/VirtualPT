@@ -12,8 +12,13 @@ export function useApi() {
   return useCallback(
     async (method, path, data, extra = {}) => {
       const token = await getToken();
-      const res = await axios({ method, url: `${API}${path}`, data, headers: { Authorization: `Bearer ${token}` }, ...extra });
-      return res.data;
+      try {
+        const res = await axios({ method, url: `${API}${path}`, data, headers: { Authorization: `Bearer ${token}` }, ...extra });
+        return res.data;
+      } catch (e) {
+        if (e?.response?.status === 402) window.dispatchEvent(new Event("vpt-billing-changed"));
+        throw e;
+      }
     },
     [getToken],
   );

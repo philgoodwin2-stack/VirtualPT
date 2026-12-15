@@ -26,7 +26,7 @@ export function DayStrip({ selected, onSelect, counts }) {
         const { done, total } = counts[i];
         return (
           <button key={d} role="tab" aria-selected={active} onClick={() => onSelect(i)} data-testid={`day-pill-${i}`}
-            className={`relative flex flex-col items-center gap-1.5 rounded-2xl py-2.5 min-h-[68px] transition-colors duration-150 active:scale-[0.96] ${active ? "bg-[var(--teal)] text-white shadow-[0_6px_16px_-6px_rgba(30,148,96,0.5)]" : "bg-white text-[var(--ink)] border border-[var(--line)]"}`}>
+            className={`relative flex flex-col items-center gap-1.5 rounded-2xl py-2.5 min-h-[68px] transition-colors duration-150 active:scale-[0.96] ${active ? "bg-[var(--teal)] text-white shadow-[0_6px_16px_-6px_rgba(19,78,58,0.5)]" : "bg-white text-[var(--ink)] border border-[var(--line)]"}`}>
             <span className={`text-[11px] font-semibold uppercase tracking-wider ${active ? "" : i === today ? "text-[var(--teal)]" : "text-[var(--ink-2)]"}`}>{d.slice(0, 3)}</span>
             <Ring done={done} total={total} active={active} />
             <span className={`text-[10px] tabular-nums ${active ? "text-white/80" : "text-[var(--ink-3)]"}`}>{total ? `${done}/${total}` : "–"}</span>

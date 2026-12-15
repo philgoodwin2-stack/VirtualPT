@@ -4,15 +4,15 @@
   --sunken: #EBF2ED;
   --line: #E3EBE5;
   --line-strong: #BCCBC0;
-  --ink: #14201A;
-  --ink-2: #4F5F56;
-  --ink-3: #85948B;
-  --teal: #23A26A;
-  --ok: #23A26A;
-  --ok-bg: #EAF8F0;
-  --ok-line: #B9E6CC;
-  --sil: #B6DEC6;
-  --sil-soft: #DDF0E4;
+  --ink: #0F1A15;
+  --ink-2: #4A5751;
+  --ink-3: #828E88;
+  --teal: #134E3A;
+  --ok: #134E3A;
+  --ok-bg: #EBF1EE;
+  --ok-line: #BFD2C7;
+  --sil: #C2D0C7;
+  --sil-soft: #E2EAE5;
   --warn: #A26A12;
   --warn-bg: #FBF3E2;
   --danger: #B23A2A;
@@ -36,12 +36,12 @@ img { -webkit-touch-callout: none; }
   input, select, textarea { font-size: 16px !important; }
 }
 
-::selection { background: #C6EED8; }
+::selection { background: #CBDDD3; }
 
 /* Metallic green finish on accent surfaces */
 .bg-\[var\(--teal\)\], .bg-\[var\(--ok\)\] {
-  background-image: linear-gradient(135deg, #8FE3B5 0%, #2DB676 36%, #6BD19C 60%, #1E9460 100%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -1px 0 rgba(0,0,0,0.1);
+  background-image: linear-gradient(135deg, #3F7A60 0%, #174F3B 38%, #2C6550 62%, #0C3527 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(0,0,0,0.2);
 }
 
 .fade-up { animation: fadeUp 320ms cubic-bezier(.2,.7,.2,1) both; }

@@ -28,6 +28,22 @@ export function ExerciseSheet({ open, onOpenChange, editing, defaultDay, onSaved
   const [saving, setSaving] = useState(false);
   const cameraRef = useRef(null);
   const galleryRef = useRef(null);
+  const pendingRef = useRef(null);
+
+  // Photos uploaded in this sheet but not yet saved; deleted if dropped.
+  const discardPending = () => {
+    const p = pendingRef.current;
+    pendingRef.current = null;
+    if (p) api("delete", `/photos/${p}`).catch(() => {});
+  };
+  const handleOpenChange = (o) => {
+    if (!o) discardPending();
+    onOpenChange(o);
+  };
+  const removePhoto = () => {
+    discardPending();
+    setForm((f) => ({ ...f, photo_path: null }));
+  };
 
   useEffect(() => {
     if (open) {
@@ -48,6 +64,8 @@ export function ExerciseSheet({ open, onOpenChange, editing, defaultDay, onSaved
       const fd = new FormData();
       fd.append("file", blob, "photo.jpg");
       const { path } = await api("post", "/photos", fd);
+      discardPending();
+      pendingRef.current = path;
       setForm((f) => ({ ...f, photo_path: path }));
     } catch (err) {
       toast.error(errorMessage(err));
@@ -78,6 +96,7 @@ export function ExerciseSheet({ open, onOpenChange, editing, defaultDay, onSaved
       } else {
         saved = await api("post", "/exercises", { ...payload, photo_path: form.photo_path });
       }
+      pendingRef.current = null;
       onSaved(saved, !!editing);
       onOpenChange(false);
     } catch (err) {
@@ -88,7 +107,7 @@ export function ExerciseSheet({ open, onOpenChange, editing, defaultDay, onSaved
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent side="bottom" className="rounded-t-3xl max-h-[92dvh] overflow-y-auto pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-w-lg sm:mx-auto" data-testid="exercise-sheet">
         <SheetHeader className="text-left">
           <SheetTitle className="text-xl">{editing ? "Edit exercise" : "Add exercise"}</SheetTitle>
@@ -121,7 +140,7 @@ export function ExerciseSheet({ open, onOpenChange, editing, defaultDay, onSaved
             {form.photo_path ? (
               <div className="relative w-full">
                 <PhotoImg path={form.photo_path} alt="Exercise" className="w-full h-48 rounded-2xl" testId="exercise-photo-preview" />
-                <button type="button" onClick={() => setForm((f) => ({ ...f, photo_path: null }))} data-testid="exercise-photo-remove"
+                <button type="button" onClick={removePhoto} data-testid="exercise-photo-remove"
                   className="absolute top-2 right-2 h-10 w-10 rounded-full bg-black/60 text-white grid place-items-center" aria-label="Remove photo">
                   <X size={18} />
                 </button>

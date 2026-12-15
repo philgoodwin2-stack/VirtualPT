@@ -6,6 +6,9 @@ import { Dumbbell, LogOut, ArrowRight, CalendarDays, ChevronRight, CircleCheck, 
 import { DAYS, todayIndex, useApi, errorMessage } from "@/lib/api";
 import { GymSilhouettes } from "@/components/GymSilhouettes";
 import { SetDots } from "@/components/ExerciseCard";
+import { useExercises } from "@/lib/useExercises";
+import { InstallButton } from "@/components/InstallButton";
+import { PlanCard } from "@/components/PlanCard";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -17,8 +20,8 @@ function TodayCard({ items }) {
   const done = today.filter((e) => e.completed).length;
   const text = items === null ? "Loading your plan…"
     : !today.length ? "Nothing planned today. Rest up or add something."
-    : done === today.length ? (today.length === 1 ? "Today's exercise is done. Great work!" : `All ${today.length} exercises done. Great work!`)
-    : `${done} of ${today.length} exercises done`;
+      : done === today.length ? (today.length === 1 ? "Today's exercise is done. Great work!" : `All ${today.length} exercises done. Great work!`)
+        : `${done} of ${today.length} exercises done`;
   return (
     <div className="fade-up rounded-3xl border border-[var(--line)] bg-white p-5" style={{ animationDelay: "120ms" }} data-testid="welcome-today-card">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--teal)] flex items-center gap-1.5"><CalendarDays size={13} /> Today · {DAYS[todayIndex()]}</p>
@@ -38,7 +41,7 @@ function StreakCard({ streak }) {
   const text = n ? `${n}-week streak` : "No streak yet";
   const sub = streak.this_week_done ? "This week is complete. Keep it going!"
     : n ? "Finish every exercise this week to keep it alive."
-    : "Finish every planned exercise this week to start one.";
+      : "Finish every planned exercise this week to start one.";
   return (
     <div className="fade-up mt-3 rounded-3xl border border-[var(--line)] bg-white p-5 flex items-center gap-4" style={{ animationDelay: "100ms" }} data-testid="welcome-streak-card">
       <span className={`h-12 w-12 shrink-0 rounded-2xl grid place-items-center ${n ? "bg-[var(--teal)] text-white" : "bg-[var(--sunken)] text-[var(--ink-3)]"}`}><Flame size={24} /></span>
@@ -104,19 +107,19 @@ export default function WelcomePage() {
   const { user } = useUser();
   const { signOut } = useClerk();
   const api = useApi();
-  const [items, setItems] = useState(null);
-  const [shown, setShown] = useState(new Set());
+  const { items, setItems, load } = useExercises();
+  const [shown, setShown] = useState(() => new Set((items || []).filter((e) => !e.completed).map((e) => e.id)));
   const [streak, setStreak] = useState(null);
   const name = user?.firstName || user?.primaryEmailAddress?.emailAddress?.split("@")[0].split(/[+._]/)[0] || "there";
 
-  const loadStreak = () => api("get", "/streak").then(setStreak).catch(() => {});
+  const loadStreak = () => api("get", "/streak").then(setStreak).catch(() => { });
   useEffect(() => {
-    api("get", "/exercises").then((xs) => {
-      setItems(xs);
-      setShown(new Set(xs.filter((e) => !e.completed).map((e) => e.id)));
-    }).catch(() => setItems([]));
+    load().then((xs) => {
+      if (xs) setShown(new Set(xs.filter((e) => !e.completed).map((e) => e.id)));
+      else setItems((cur) => cur || []);
+    });
     loadStreak();
-  }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const replace = (ex) => setItems((xs) => xs.map((x) => (x.id === ex.id ? ex : x)));
   const setDone = async (ex, setsDone) => {
@@ -133,7 +136,7 @@ export default function WelcomePage() {
   };
 
   return (
-    <div className="min-h-[100dvh] mx-auto w-full max-w-xl flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(1.5rem+env(safe-area-inset-bottom))]" data-testid="welcome-page">
+    <div className="min-h-[100dvh] mx-auto w-full max-w-xl flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom))]" data-testid="welcome-page">
       <div className="flex items-center gap-2.5 fade-up">
         <span className="h-10 w-10 rounded-xl bg-[var(--teal)] text-white grid place-items-center"><Dumbbell size={20} /></span>
         <span className="text-lg font-semibold tracking-tight">VirtualPT</span>
@@ -148,11 +151,16 @@ export default function WelcomePage() {
       <TodoList items={items} shown={shown} onSet={setDone} />
       <GymSilhouettes className="mt-10 w-full text-[var(--sil)] fade-up" testId="welcome-silhouettes" />
       <div className="mt-auto pt-10 space-y-3 fade-up" style={{ animationDelay: "180ms" }}>
+        <InstallButton />
+        <PlanCard />
         <Link to="/week" data-testid="welcome-start-btn"
-          className="w-full min-h-[52px] rounded-2xl bg-[var(--teal)] text-white font-semibold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(30,148,96,0.55)] active:scale-[0.98] transition-transform">
+          className="w-full min-h-[52px] rounded-2xl bg-[var(--teal)] text-white font-semibold flex items-center justify-center gap-2 shadow-[0_10px_24px_-10px_rgba(19,78,58,0.55)] active:scale-[0.98] transition-transform">
           Open my week <ArrowRight size={18} />
         </Link>
-        <button onClick={() => signOut({ redirectUrl: "/sign-in" })} data-testid="welcome-logout-btn"
+        <button onClick={() => {
+          Object.keys(localStorage).filter((k) => k.startsWith("vpt-exercises-") || k.startsWith("vpt-billing-")).forEach((k) => localStorage.removeItem(k));
+          signOut({ redirectUrl: "/sign-in" });
+        }} data-testid="welcome-logout-btn"
           className="w-full h-12 rounded-2xl border border-[var(--line-strong)] bg-white text-[var(--ink-2)] font-medium flex items-center justify-center gap-2 active:bg-[var(--sunken)]">
           <LogOut size={17} /> Log out
         </button>

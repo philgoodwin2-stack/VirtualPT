@@ -1,5 +1,5 @@
 // Bump VERSION when this file changes; old caches are dropped on activate.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `shell-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const HASHED = ['/static/', '/assets/'];

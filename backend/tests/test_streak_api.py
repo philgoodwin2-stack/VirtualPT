@@ -114,6 +114,7 @@ def test_streak_consecutive_history(users, ca):
         w = (cur - timedelta(days=7 * k)).isoformat()
         db.week_completions.update_one({"user_id": uid, "week_start": w}, {"$set": {"user_id": uid, "week_start": w}}, upsert=True)
     s = ca.get(f"{API}/streak").json()
-    assert s["this_week_done"] is True
+    # this_week_done is now live: False while an incomplete exercise (TEST_val) exists
+    assert s["this_week_done"] is False
     assert s["streak"] == 3  # this + 1 + 2
     assert s["best"] == 3
