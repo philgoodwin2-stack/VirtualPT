@@ -418,10 +418,14 @@ app.include_router(billing_router)
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=[
+        "https://virtualptapp.onrender.com",
+        "http://localhost:3000",
+        "http://192.168.0.60:3000",
+    ],
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
