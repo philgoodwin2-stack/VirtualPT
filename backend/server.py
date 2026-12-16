@@ -1,6 +1,14 @@
 import asyncio
 from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Depends, HTTPException, UploadFile, File, Response
+from fastapi import (
+    FastAPI,
+    APIRouter,
+    Depends,
+    HTTPException,
+    UploadFile,
+    File,
+    Response,
+)
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
@@ -18,9 +26,8 @@ from typing import List, Optional
 import uuid
 from datetime import datetime, timezone, date, timedelta
 
-
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
 print("CLOUDINARY_CLOUD_NAME =", repr(os.getenv("CLOUDINARY_CLOUD_NAME")))
 print("CLOUDINARY_API_KEY =", repr(os.getenv("CLOUDINARY_API_KEY")))
@@ -33,25 +40,40 @@ except ModuleNotFoundError:  # launched from inside backend/ as `server`
     from clerk_auth import clerk_router, require_user
     from billing import billing_router, require_access
 
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ["DB_NAME"]]
 
 INDEXES: dict[str, list[IndexModel]] = {
     "exercises": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("user_id", ASCENDING), ("day", ASCENDING), ("created_at", ASCENDING)], name="user_day"),
+        IndexModel(
+            [("user_id", ASCENDING), ("day", ASCENDING), ("created_at", ASCENDING)],
+            name="user_day",
+        ),
     ],
     "photos": [
-        IndexModel([("storage_path", ASCENDING)], name="storage_path", unique=True, sparse=True),
+        IndexModel(
+            [("storage_path", ASCENDING)], name="storage_path", unique=True, sparse=True
+        ),
     ],
     "week_completions": [
-        IndexModel([("user_id", ASCENDING), ("week_start", ASCENDING)], name="user_week", unique=True),
+        IndexModel(
+            [("user_id", ASCENDING), ("week_start", ASCENDING)],
+            name="user_week",
+            unique=True,
+        ),
     ],
     "users": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
-    "subscriptions": [IndexModel([("subscription_id", ASCENDING)], name="subscription_id", unique=True),
-                      IndexModel([("user_id", ASCENDING)], name="user_id")],
-    "payment_transactions": [IndexModel([("session_id", ASCENDING)], name="session_id", unique=True)],
+    "subscriptions": [
+        IndexModel(
+            [("subscription_id", ASCENDING)], name="subscription_id", unique=True
+        ),
+        IndexModel([("user_id", ASCENDING)], name="user_id"),
+    ],
+    "payment_transactions": [
+        IndexModel([("session_id", ASCENDING)], name="session_id", unique=True)
+    ],
 }
 
 
@@ -61,10 +83,15 @@ async def ensure_indexes() -> None:
             try:
                 await db[collection].create_indexes([model])
             except Exception as exc:
-                logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
+                logging.getLogger(__name__).error(
+                    "ensure_indexes(%s.%s): %s", collection, model.document["name"], exc
+                )
+
 
 # ---------- Object storaage ----------
-STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
+STORAGE_BASE = (
+    os.environ.get("INTEGRATION_PROXY_URL") or ""
+).strip() or "https://integrations.emergentagent.com"
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
 APP_NAME = "weekly-reps"
@@ -94,10 +121,18 @@ def cld_upload(public_id: str, data: bytes) -> dict:
 
 
 def cld_fetch(public_id: str, fmt: str) -> bytes:
-    url, _ = cloudinary.utils.cloudinary_url(public_id, type="authenticated", sign_url=True, format=fmt, resource_type="image")
+    url, _ = cloudinary.utils.cloudinary_url(
+        public_id,
+        type="authenticated",
+        sign_url=True,
+        format=fmt,
+        resource_type="image",
+    )
     resp = requests.get(url, timeout=60)
     resp.raise_for_status()
     return resp.content
+
+
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
@@ -105,7 +140,9 @@ def init_storage(force: bool = False):
     global storage_key
     if storage_key and not force:
         return storage_key
-    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30)
+    resp = requests.post(
+        f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30
+    )
     resp.raise_for_status()
     storage_key = resp.json()["storage_key"]
     return storage_key
@@ -113,19 +150,29 @@ def init_storage(force: bool = False):
 
 def put_object(path: str, data: bytes, content_type: str) -> dict:
     key = init_storage()
-    resp = requests.put(f"{STORAGE_URL}/objects/{path}",
-                        headers={"X-Storage-Key": key, "Content-Type": content_type}, data=data, timeout=120)
+    resp = requests.put(
+        f"{STORAGE_URL}/objects/{path}",
+        headers={"X-Storage-Key": key, "Content-Type": content_type},
+        data=data,
+        timeout=120,
+    )
     if resp.status_code == 404:
         key = init_storage(force=True)
-        resp = requests.put(f"{STORAGE_URL}/objects/{path}",
-                            headers={"X-Storage-Key": key, "Content-Type": content_type}, data=data, timeout=120)
+        resp = requests.put(
+            f"{STORAGE_URL}/objects/{path}",
+            headers={"X-Storage-Key": key, "Content-Type": content_type},
+            data=data,
+            timeout=120,
+        )
     resp.raise_for_status()
     return resp.json()
 
 
 def get_object(path: str) -> tuple[bytes, str]:
     key = init_storage()
-    resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
+    resp = requests.get(
+        f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60
+    )
     resp.raise_for_status()
     return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
 
@@ -175,20 +222,35 @@ class ExerciseUpdate(BaseModel):
 
 
 async def _check_photo_owner(path: Optional[str], user_id: str):
-    if path and not await db.photos.find_one({"storage_path": path, "user_id": user_id, "is_deleted": False}):
+    if path and not await db.photos.find_one(
+        {"storage_path": path, "user_id": user_id, "is_deleted": False}
+    ):
         raise HTTPException(status_code=400, detail="Unknown photo")
 
 
 async def _cleanup_photo(path: str, user_id: str):
     # Removes a photo once no exercise uses it (copied days share the same photo).
-    if await db.exercises.find_one({"user_id": user_id, "photo_path": path}, {"_id": 1}):
+    if await db.exercises.find_one(
+        {"user_id": user_id, "photo_path": path}, {"_id": 1}
+    ):
         return
     record = await db.photos.find_one_and_update(
         {"storage_path": path, "user_id": user_id, "is_deleted": False},
-        {"$set": {"is_deleted": True, "deleted_at": datetime.now(timezone.utc).isoformat()}})
+        {
+            "$set": {
+                "is_deleted": True,
+                "deleted_at": datetime.now(timezone.utc).isoformat(),
+            }
+        },
+    )
     if record and path.startswith(CLD_PREFIX):
         try:
-            await run_in_threadpool(cloudinary.uploader.destroy, path[len(CLD_PREFIX):], type="authenticated", invalidate=True)
+            await run_in_threadpool(
+                cloudinary.uploader.destroy,
+                path[len(CLD_PREFIX) :],
+                type="authenticated",
+                invalidate=True,
+            )
         except Exception as e:
             logger.error(f"Cloudinary delete failed for {path}: {e}")
 
@@ -201,18 +263,29 @@ async def _record_week_if_done(user_id: str):
     # Logs this calendar week as finished once every planned exercise is ticked.
     if not await db.exercises.find_one({"user_id": user_id}, {"_id": 1}):
         return
-    if await db.exercises.find_one({"user_id": user_id, "completed": False}, {"_id": 1}):
+    if await db.exercises.find_one(
+        {"user_id": user_id, "completed": False}, {"_id": 1}
+    ):
         return
     week = _week_start(datetime.now(timezone.utc).date()).isoformat()
     await db.week_completions.update_one(
         {"user_id": user_id, "week_start": week},
-        {"$setOnInsert": {"user_id": user_id, "week_start": week, "created_at": datetime.now(timezone.utc).isoformat()}},
-        upsert=True)
+        {
+            "$setOnInsert": {
+                "user_id": user_id,
+                "week_start": week,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+        },
+        upsert=True,
+    )
 
 
 @api_router.get("/streak")
 async def get_streak(user: dict = Depends(require_access)):
-    docs = await db.week_completions.find({"user_id": user["user_id"]}, {"_id": 0, "week_start": 1}).to_list(1000)
+    docs = await db.week_completions.find(
+        {"user_id": user["user_id"]}, {"_id": 0, "week_start": 1}
+    ).to_list(1000)
     weeks = {d["week_start"] for d in docs}
     current = _week_start(datetime.now(timezone.utc).date())
     logged = current.isoformat() in weeks
@@ -221,8 +294,14 @@ async def get_streak(user: dict = Depends(require_access)):
     while cursor.isoformat() in weeks:
         streak += 1
         cursor -= timedelta(days=7)
-    open_left = await db.exercises.find_one({"user_id": user["user_id"], "completed": False}, {"_id": 1})
-    return {"streak": streak, "this_week_done": logged and not open_left, "best": _best_run(weeks)}
+    open_left = await db.exercises.find_one(
+        {"user_id": user["user_id"], "completed": False}, {"_id": 1}
+    )
+    return {
+        "streak": streak,
+        "this_week_done": logged and not open_left,
+        "best": _best_run(weeks),
+    }
 
 
 def _best_run(weeks: set) -> int:
@@ -242,7 +321,11 @@ def _best_run(weeks: set) -> int:
 # ---------- Exercise routes ----------
 @api_router.get("/exercises", response_model=List[Exercise])
 async def list_exercises(user: dict = Depends(require_access)):
-    return await db.exercises.find({"user_id": user["user_id"]}, {"_id": 0}).sort("created_at", 1).to_list(1000)
+    return (
+        await db.exercises.find({"user_id": user["user_id"]}, {"_id": 0})
+        .sort("created_at", 1)
+        .to_list(1000)
+    )
 
 
 @api_router.post("/exercises", response_model=Exercise)
@@ -263,7 +346,9 @@ async def create_exercise(body: ExerciseCreate, user: dict = Depends(require_acc
 
 
 @api_router.patch("/exercises/{exercise_id}", response_model=Exercise)
-async def update_exercise(exercise_id: str, body: ExerciseUpdate, user: dict = Depends(require_access)):
+async def update_exercise(
+    exercise_id: str, body: ExerciseUpdate, user: dict = Depends(require_access)
+):
     changes = body.model_dump(exclude_none=True, exclude={"remove_photo"})
     if "photo_path" in changes:
         await _check_photo_owner(changes["photo_path"], user["user_id"])
@@ -271,7 +356,9 @@ async def update_exercise(exercise_id: str, body: ExerciseUpdate, user: dict = D
         changes["photo_path"] = None
     if not changes:
         raise HTTPException(status_code=400, detail="Nothing to update")
-    current = await db.exercises.find_one({"id": exercise_id, "user_id": user["user_id"]}, {"_id": 0})
+    current = await db.exercises.find_one(
+        {"id": exercise_id, "user_id": user["user_id"]}, {"_id": 0}
+    )
     if not current:
         raise HTTPException(status_code=404, detail="Not found")
     total = changes.get("sets", current["sets"])
@@ -284,8 +371,11 @@ async def update_exercise(exercise_id: str, body: ExerciseUpdate, user: dict = D
     changes["sets_done"] = done
     changes["completed"] = done >= total
     doc = await db.exercises.find_one_and_update(
-        {"id": exercise_id, "user_id": user["user_id"]}, {"$set": changes},
-        projection={"_id": 0}, return_document=ReturnDocument.AFTER)
+        {"id": exercise_id, "user_id": user["user_id"]},
+        {"$set": changes},
+        projection={"_id": 0},
+        return_document=ReturnDocument.AFTER,
+    )
     if not doc:
         raise HTTPException(status_code=404, detail="Not found")
     if doc["completed"]:
@@ -297,7 +387,9 @@ async def update_exercise(exercise_id: str, body: ExerciseUpdate, user: dict = D
 
 @api_router.delete("/exercises/{exercise_id}")
 async def delete_exercise(exercise_id: str, user: dict = Depends(require_access)):
-    doc = await db.exercises.find_one_and_delete({"id": exercise_id, "user_id": user["user_id"]}, projection={"_id": 0})
+    doc = await db.exercises.find_one_and_delete(
+        {"id": exercise_id, "user_id": user["user_id"]}, projection={"_id": 0}
+    )
     if not doc:
         raise HTTPException(status_code=404, detail="Not found")
     await _record_week_if_done(user["user_id"])
@@ -316,31 +408,57 @@ async def copy_day(body: CopyDay, user: dict = Depends(require_access)):
     targets = sorted({d for d in body.to_days if 0 <= d <= 6 and d != body.from_day})
     if not targets:
         raise HTTPException(status_code=400, detail="Pick at least one other day")
-    source = await db.exercises.find({"user_id": user["user_id"], "day": body.from_day}, {"_id": 0}).sort("created_at", 1).to_list(200)
+    source = (
+        await db.exercises.find(
+            {"user_id": user["user_id"], "day": body.from_day}, {"_id": 0}
+        )
+        .sort("created_at", 1)
+        .to_list(200)
+    )
     if not source:
         raise HTTPException(status_code=400, detail="No exercises to copy")
-    docs = [{
-        "id": str(uuid.uuid4()), "user_id": user["user_id"], "day": d,
-        "name": ex["name"], "sets": ex["sets"], "reps": ex["reps"], "photo_path": ex.get("photo_path"),
-        "completed": False, "sets_done": 0, "created_at": datetime.now(timezone.utc).isoformat(),
-    } for d in targets for ex in source]
+    docs = [
+        {
+            "id": str(uuid.uuid4()),
+            "user_id": user["user_id"],
+            "day": d,
+            "name": ex["name"],
+            "sets": ex["sets"],
+            "reps": ex["reps"],
+            "photo_path": ex.get("photo_path"),
+            "completed": False,
+            "sets_done": 0,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        for d in targets
+        for ex in source
+    ]
     await db.exercises.insert_many([dict(x) for x in docs])
     return [Exercise(**x) for x in docs]
 
 
 @api_router.post("/exercises/reset")
 async def reset_week(user: dict = Depends(require_access)):
-    res = await db.exercises.update_many({"user_id": user["user_id"], "$or": [{"completed": True}, {"sets_done": {"$gt": 0}}]},
-                                         {"$set": {"completed": False, "sets_done": 0}})
+    res = await db.exercises.update_many(
+        {
+            "user_id": user["user_id"],
+            "$or": [{"completed": True}, {"sets_done": {"$gt": 0}}],
+        },
+        {"$set": {"completed": False, "sets_done": 0}},
+    )
     return {"reset": res.modified_count}
 
 
 # ---------- Photo routes ----------
 @api_router.post("/photos")
-async def upload_photo(file: UploadFile = File(...), user: dict = Depends(require_access)):
+async def upload_photo(
+    file: UploadFile = File(...), user: dict = Depends(require_access)
+):
     ctype = (file.content_type or "").lower()
     if ctype not in ALLOWED_TYPES:
-        raise HTTPException(status_code=400, detail="Please choose a JPG, PNG or WebP photo")
+        raise HTTPException(
+            status_code=400, detail="Please choose a JPG, PNG or WebP photo"
+        )
     data = await file.read()
     if len(data) > MAX_PHOTO_BYTES:
         raise HTTPException(status_code=400, detail="Photo is too large")
@@ -349,20 +467,25 @@ async def upload_photo(file: UploadFile = File(...), user: dict = Depends(requir
         result = await run_in_threadpool(cld_upload, public_id, data)
     except Exception as e:
         logger.error(f"Cloudinary upload failed: {e}")
-        raise HTTPException(status_code=502, detail="Couldn't save the photo right now. Please try again.")
+        raise HTTPException(
+            status_code=502,
+            detail="Couldn't save the photo right now. Please try again.",
+        )
     storage_path = f"{CLD_PREFIX}{result['public_id']}"
-    await db.photos.insert_one({
-        "id": str(uuid.uuid4()),
-        "user_id": user["user_id"],
-        "storage_path": storage_path,
-        "cloudinary_id": result["public_id"],
-        "provider": "cloudinary",
-        "format": result.get("format"),
-        "content_type": ctype,
-        "size": result.get("bytes", len(data)),
-        "is_deleted": False,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    })
+    await db.photos.insert_one(
+        {
+            "id": str(uuid.uuid4()),
+            "user_id": user["user_id"],
+            "storage_path": storage_path,
+            "cloudinary_id": result["public_id"],
+            "provider": "cloudinary",
+            "format": result.get("format"),
+            "content_type": ctype,
+            "size": result.get("bytes", len(data)),
+            "is_deleted": False,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+    )
     return {"path": storage_path}
 
 
@@ -376,40 +499,29 @@ async def discard_photo(path: str, user: dict = Depends(require_access)):
 @api_router.get("/photos/{path:path}")
 async def get_photo(path: str, user: dict = Depends(require_access)):
     record = await db.photos.find_one(
-        {
-            "storage_path": path,
-            "user_id": user["user_id"],
-            "is_deleted": False
-        }
+        {"storage_path": path, "user_id": user["user_id"], "is_deleted": False}
     )
 
     if not record:
         raise HTTPException(status_code=404, detail="Not found")
 
     if not path.startswith(CLD_PREFIX):
-        raise HTTPException(
-            status_code=404,
-            detail="Legacy photo not supported"
-        )
+        raise HTTPException(status_code=404, detail="Legacy photo not supported")
 
     try:
         data = await run_in_threadpool(
-            cld_fetch,
-            path[len(CLD_PREFIX):],
-            record.get("format") or "jpg"
+            cld_fetch, path[len(CLD_PREFIX) :], record.get("format") or "jpg"
         )
 
     except Exception as e:
         logger.error(f"Photo fetch failed: {e}")
-        raise HTTPException(
-            status_code=502,
-            detail="Couldn't load the photo"
-        )
+        raise HTTPException(status_code=502, detail="Couldn't load the photo")
 
     return Response(
         content=data,
         media_type=record["content_type"],
-        headers={"Cache-Control": "private, max-age=86400"})
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 app.include_router(api_router)
@@ -419,6 +531,7 @@ app.include_router(billing_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        "https://virtualpt.leisuretech.org",
         "https://virtualptapp.onrender.com",
         "http://localhost:3000",
         "http://192.168.0.60:3000",
@@ -428,7 +541,9 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger(__name__)
 
 
