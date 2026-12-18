@@ -82,7 +82,7 @@
   },
   "devDependencies": {
     "@babel/plugin-proposal-private-property-in-object": "7.21.11",
-    "@capacitor/cli": "^7.6.11",
+    "@capacitor/cli": "^9.2.0",
     "@craco/craco": "7.1.0",
     "@emergentbase/overlay": "https://assets.emergent.sh/npm/emergentbase-overlay-0.1.31.tgz",
     "@emergentbase/visual-edits": "https://assets.emergent.sh/npm/emergentbase-visual-edits-1.0.17.tgz",
