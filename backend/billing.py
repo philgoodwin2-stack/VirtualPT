@@ -217,18 +217,39 @@ async def create_checkout(body: CheckoutBody, user: dict = Depends(require_user)
         raise HTTPException(status_code=500, detail="Plan is not available right now")
     acc = await get_account(user["user_id"])
     customer = acc.get("stripe_customer_id")
+
+    # Validate the existing Stripe customer
+    if customer:
+        try:
+            existing = await run_in_threadpool(stripe.Customer.retrieve, customer)
+
+            if existing.get("deleted"):
+                logger.warning("Stored Stripe customer was deleted")
+                customer = None
+
+        except stripe.error.InvalidRequestError as e:
+            if e.code != "resource_missing":
+                raise
+
+            logger.warning("Stored Stripe customer was not found")
+            customer = None
+
+    # Create a replacement only if necessary
     if not customer:
         emails = acc.get("emails") or []
-        customer = (
-            await run_in_threadpool(
-                stripe.Customer.create,
-                email=emails[0] if emails else None,
-                metadata={"user_id": user["user_id"]},
-            )
-        ).id
+
+        new_customer = await run_in_threadpool(
+            stripe.Customer.create,
+            email=emails[0] if emails else None,
+            metadata={"user_id": user["user_id"]},
+        )
+
+        customer = new_customer.id
+
         await db.users.update_one(
             {"user_id": user["user_id"]}, {"$set": {"stripe_customer_id": customer}}
         )
+
     origin = body.origin_url.rstrip("/")
     sub_data = {"metadata": {"user_id": user["user_id"]}}
     trial_end = datetime.fromisoformat(state["trial_ends_at"])
