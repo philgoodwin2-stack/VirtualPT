@@ -208,6 +208,11 @@ async def create_checkout(body: CheckoutBody, user: dict = Depends(require_user)
             lookup_keys=[body.lookup_key], active=True, limit=1
         ).data
     )
+    logger.warning(
+        "STRIPE PRICE CHECK: lookup_key=%s, prices_found=%d",
+        body.lookup_key,
+        len(prices),
+    )
     if not prices:
         raise HTTPException(status_code=500, detail="Plan is not available right now")
     acc = await get_account(user["user_id"])
