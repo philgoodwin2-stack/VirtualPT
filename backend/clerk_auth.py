@@ -18,17 +18,33 @@ PROXY_PATH = "/api/__clerk"
 
 # Per-hop headers are never relayed; requests decodes the body, so its encoding goes too.
 _HOP_HEADERS = {
-    "host", "connection", "keep-alive", "content-length", "transfer-encoding",
-    "te", "trailer", "upgrade", "proxy-authorization", "proxy-authenticate",
+    "host",
+    "connection",
+    "keep-alive",
+    "content-length",
+    "transfer-encoding",
+    "te",
+    "trailer",
+    "upgrade",
+    "proxy-authorization",
+    "proxy-authenticate",
     "content-encoding",
 }
 
 clerk_router = APIRouter(prefix="/api")
 _http = requests.Session()
 # Clerk's edge closes idle keep-alive connections; retry idempotent calls on a dropped one.
-_retry = Retry(total=2, connect=2, read=2, status=0, backoff_factor=0.1,
-               allowed_methods=frozenset({"GET", "HEAD", "OPTIONS"}))
-_http.mount("https://", HTTPAdapter(pool_maxsize=40, max_retries=_retry))  # matches the threadpool size
+_retry = Retry(
+    total=2,
+    connect=2,
+    read=2,
+    status=0,
+    backoff_factor=0.1,
+    allowed_methods=frozenset({"GET", "HEAD", "OPTIONS"}),
+)
+_http.mount(
+    "https://", HTTPAdapter(pool_maxsize=40, max_retries=_retry)
+)  # matches the threadpool size
 
 
 def _publishable_key() -> str:
@@ -58,17 +74,21 @@ def clerk_config():
     return {
         "enabled": bool(key and _secret_key()),
         "publishable_key": key,
-        "proxy_url": PROXY_PATH if _is_production() else "",
+        # "proxy_url": PROXY_PATH if _is_production() else "",
     }
 
 
-@clerk_router.api_route("/__clerk/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+@clerk_router.api_route(
+    "/__clerk/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"]
+)
 async def clerk_proxy(path: str, request: Request):
     """Relay Clerk's Frontend API through this app's own domain."""
     if not _is_production():
         raise HTTPException(status_code=404)
     host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
-    headers = {k: v for k, v in request.headers.items() if k.lower() not in _HOP_HEADERS}
+    headers = {
+        k: v for k, v in request.headers.items() if k.lower() not in _HOP_HEADERS
+    }
     headers["Clerk-Proxy-Url"] = f"https://{host.split(',')[0].strip()}{PROXY_PATH}"
     headers["Clerk-Secret-Key"] = _secret_key()
     headers["X-Forwarded-For"] = _client_ip(request)
@@ -103,7 +123,10 @@ def _jwks_client(secret_key: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(
         f"{CLERK_BACKEND_API}/jwks",
         # Clerk's edge rejects urllib's default User-Agent (Cloudflare 1010).
-        headers={"Authorization": f"Bearer {secret_key}", "User-Agent": "emergent-clerk-auth"},
+        headers={
+            "Authorization": f"Bearer {secret_key}",
+            "User-Agent": "emergent-clerk-auth",
+        },
         lifespan=3600,
         timeout=10,
     )
@@ -124,7 +147,11 @@ def require_user(request: Request) -> dict:
     if not _secret_key():
         raise HTTPException(status_code=503, detail="Clerk is not configured")
     auth = request.headers.get("authorization", "")
-    token = auth[7:] if auth.lower().startswith("bearer ") else request.cookies.get("__session", "")
+    token = (
+        auth[7:]
+        if auth.lower().startswith("bearer ")
+        else request.cookies.get("__session", "")
+    )
     if not token:
         raise HTTPException(status_code=401, detail="Not signed in")
     claims = verify_session_token(token)
